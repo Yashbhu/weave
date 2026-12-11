@@ -19,40 +19,42 @@ path is dead.
 
 ## Performance
 
-Measured on an Apple M-class laptop, macOS 15.5, `rustc` 1.91.1, `cargo bench
---bench baseline` (loopback; see [BENCHMARKING.md](BENCHMARKING.md) for
-methodology and real-network runs).
+Measured on Apple Silicon with macOS 15.8.3 and Rust 1.95.0 at `196bdee`.
+The tables report the median of five runs of `cargo bench --locked --bench baseline`.
 
 ### Hot paths (ns/op)
 
-| Path                         | 64 B  | 512 B | 1400 B |
-| ---------------------------- | ----- | ----- | ------ |
-| wire encode                  | 21.2  | 48.5  | 37.0   |
-| wire decode                  | 1.9   | 2.2   | 2.2    |
-| packet validate              | 2.2   | 3.7   | 2.2    |
-| hop-limit decrement          | 30.6  | 82.1  | 40.2   |
+| Path | 64 B | 512 B | 1,400 B |
+| --- | ---: | ---: | ---: |
+| Wire encode + decode | 35.0 | 75.2 | 50.4 |
+| Wire decode only | 3.1 | 2.7 | 2.0 |
+| Packet validation | 2.7 | 2.3 | 2.2 |
+| Hop-limit decrement | 28.2 | 63.1 | 41.6 |
 
-Single-node topology (1000 routes): route lookup 649.9 ns. Noise record layer
-(1400 B): seal 1537.8 ns, open 726.5 ns. Topology recomputation (128 nodes):
-27.5 µs.
+Lookup in a table of 1,000 host routes took 652.3 ns. The Noise record
+layer sealed a 96-byte control message in 1.28 µs and opened it in
+0.47 µs. Route recomputation on a 128-node chain took 28.7 µs.
 
-### End-to-end loopback (µs, pps, Mbps)
+### Loopback forwarding
 
-Direct path:
+At a packet size of 1,400 bytes, Weave forwarded **2.62 Gbps direct** and
+**691 Mbps over two hops**. The benchmark uses UDP loopback and simulated TUN
+interfaces, with one forwarding peer in the two-hop path. Latency is one-way
+from packet injection to delivery. Throughput counts delivered IP packet bytes
+and excludes UDP and overlay headers.
 
-| Payload | RTT median | RTT p95 | pkt/s   | Mbps   |
-| ------- | ---------- | ------- | ------- | ------ |
-| 64 B    | 19.6 µs    | 47.2 µs | 288,101 | 147.5  |
-| 512 B   | 19.1 µs    | 33.5 µs | 253,736 | 1039.3 |
-| 1400 B  | 19.1 µs    | 39.6 µs | 247,157 | 2768.2 |
+| Path | IP packet size | One-way median | One-way p95 | Packets/s | Mbps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 64 B | 21.7 µs | 51.3 µs | 272,932 | 139.7 |
+| Direct | 512 B | 19.0 µs | 33.6 µs | 238,539 | 977.1 |
+| Direct | 1,400 B | 18.5 µs | 32.1 µs | 234,230 | 2,623.4 |
+| Two hops | 64 B | 31.3 µs | 46.5 µs | 59,952 | 30.7 |
+| Two hops | 512 B | 32.1 µs | 84.2 µs | 57,211 | 234.3 |
+| Two hops | 1,400 B | 35.2 µs | 108.5 µs | 61,696 | 691.0 |
 
-Two-hop path (one relay node):
-
-| Payload | RTT median | RTT p95 | pkt/s  | Mbps  |
-| ------- | ---------- | ------- | ------ | ----- |
-| 64 B    | 28.0 µs    | 46.5 µs | 51,390 | 26.3  |
-| 512 B   | 29.7 µs    | 79.8 µs | 52,876 | 216.6 |
-| 1400 B  | 33.6 µs    | 82.0 µs | 52,980 | 593.4 |
+Across the five runs with 1,400-byte packets, throughput ranged from
+1,714.6 to 2,735.0 Mbps direct and 556.8 to 711.3 Mbps over two hops. See
+[the benchmark runbook](BENCHMARKING.md) for methodology and real-network tests.
 
 ## Quick start
 
